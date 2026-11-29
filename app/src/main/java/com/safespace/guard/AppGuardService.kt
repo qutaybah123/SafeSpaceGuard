@@ -31,7 +31,8 @@ class AppGuardService : AccessibilityService() {
             "downloaded services",
             "use safespace guard",
             "full control of this device",
-            "stop safespace guard"
+            "stop safespace guard",
+            "safespace guard shortcut"
         )
     }
 
@@ -192,6 +193,12 @@ class AppGuardService : AccessibilityService() {
 
     private fun isAccessibilityPageForOurApp(root: AccessibilityNodeInfo): Boolean {
         if (!hasText(root, APP_NAME) && !hasText(root, APP_PKG)) return false
+
+        // The service's own page (opened from the "seeing your screen" notification)
+        // shows our accessibility_description text, so match on that.
+        val description = getString(R.string.accessibility_description)
+        if (description.isNotBlank() && hasText(root, description)) return true
+
         return ACCESSIBILITY_MARKERS.any { hasText(root, it) }
     }
 
