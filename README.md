@@ -45,7 +45,7 @@ Install ADB (Android Debug Bridge):
 
 ### 3. Get the APK
 Use either way:
-- **Download it:** open the **Releases** page of this repository (right side of the repository page) and download **`SafeSpaceGuard-v1.1-debug.apk`** to your computer.
+- **Download it:** open the **Releases** page of this repository (right side of the repository page) and download **`app-debug.apk`** to your computer, or use the [direct download link](https://github.com/qutaybah123/SafeSpaceGuard/releases/download/v1.0/app-debug.apk).
 - **Or build it from source:**
 ```bash
 ./gradlew assembleDebug
@@ -60,7 +60,7 @@ adb devices
 ```
 3. Install the app (use the real path or file name of your APK):
 ```bash
-adb install -r SafeSpaceGuard-v1.1-debug.apk
+adb install -r app-debug.apk
 ```
 When it finishes it prints `Success`. Open **SafeSpace Guard** on the phone and continue with **Setup & Test** below.
 
