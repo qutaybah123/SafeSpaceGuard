@@ -32,6 +32,14 @@ class FilterVpnService : VpnService() {
         @Volatile
         var isRunning = false
 
+        @Volatile
+        private var instance: FilterVpnService? = null
+
+        /** Rebuilds the tunnel so Android drops DNS caches and open connections. */
+        fun reload() {
+            instance?.reestablish()
+        }
+
         private const val CHANNEL_ID = "protection"
         private const val NOTIF_ID = 1
 
@@ -65,15 +73,28 @@ class FilterVpnService : VpnService() {
             "youtube.com" to "216.239.38.119",
             "www.youtube.com" to "216.239.38.119",
             "m.youtube.com" to "216.239.38.119",
-            "youtu.be" to "216.239.38.119"
+            "youtu.be" to "216.239.38.119",
+            // Hosts the YouTube Android app and embedded players use (Restricted Mode)
+            "youtubei.googleapis.com" to "216.239.38.119",
+            "youtube.googleapis.com" to "216.239.38.119",
+            "www.youtube-nocookie.com" to "216.239.38.119"
         )
     }
 
     private var tun: ParcelFileDescriptor? = null
     private var pool: ExecutorService? = null
     private lateinit var blocklist: Blocklist
+
+    /** Bumped on every new tunnel, so an old read loop never stops a newer tunnel. */
+    @Volatile
+    private var generation = 0
     private val lastBlocked = HashMap<String, Long>()
     private var lastNotify = 0L
+
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
@@ -87,6 +108,7 @@ class FilterVpnService : VpnService() {
 
     private fun startFilter() {
         blocklist = Blocklist(this)
+        DynamicBlocklist.init(this)
         val strict = Store.isStrict(this)
 
         val builder = Builder()
@@ -111,15 +133,16 @@ class FilterVpnService : VpnService() {
         isRunning = true
         Store.setProtectionEnabled(this, true)
         pool = Executors.newFixedThreadPool(8)
-        Thread({ runLoop(fd, strict) }, "safespace-dns").start()
+        val gen = ++generation
+        Thread({ runLoop(fd, strict, gen) }, "safespace-dns").start()
     }
 
-    private fun runLoop(fd: ParcelFileDescriptor, strict: Boolean) {
+    private fun runLoop(fd: ParcelFileDescriptor, strict: Boolean, gen: Int) {
         val input = FileInputStream(fd.fileDescriptor)
         val output = FileOutputStream(fd.fileDescriptor)
         val buf = ByteArray(32767)
         try {
-            while (isRunning) {
+            while (isRunning && gen == generation) {
                 val n = input.read(buf)
                 if (n < 0) break
                 if (n == 0) continue
@@ -132,7 +155,7 @@ class FilterVpnService : VpnService() {
         } catch (e: Exception) {
             // Tunnel closed.
         } finally {
-            if (isRunning) stopFilter()
+            if (isRunning && gen == generation) stopFilter()
         }
     }
 
@@ -150,7 +173,7 @@ class FilterVpnService : VpnService() {
             val safeIp = safeSearchMap[q.name]
             if (safeIp != null) {
                 reply = DnsPacket.buildSafeSearchResponse(dns, q, safeIp)
-            } else if (blocklist.isBlocked(q.name)) {
+            } else if (blocklist.isBlocked(q.name) || DynamicBlocklist.isBlocked(q.name)) {
                 if (shouldRecord(q.name)) {
                     Store.recordBlocked(this, q.name)
                     updateNotification()
@@ -245,6 +268,23 @@ class FilterVpnService : VpnService() {
         getSystemService(NotificationManager::class.java).notify(NOTIF_ID, buildNotification())
     }
 
+    /**
+     * Builds a fresh tunnel and closes the old one. Android treats it as a network change,
+     * so browsers drop cached DNS answers and open connections. Used after a new site is blocked.
+     */
+    @Synchronized
+    private fun reestablish() {
+        if (!isRunning) return
+        val oldTun = tun
+        val oldPool = pool
+        startFilter() // new generation, new read loop
+        try {
+            oldTun?.close()
+        } catch (e: Exception) {
+        }
+        oldPool?.shutdownNow()
+    }
+
     // ---- Shutdown ----
 
     private fun stopFilter() {
@@ -267,6 +307,7 @@ class FilterVpnService : VpnService() {
     }
 
     override fun onDestroy() {
+        if (instance === this) instance = null
         isRunning = false
         try {
             tun?.close()

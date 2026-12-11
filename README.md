@@ -10,18 +10,21 @@ SafeSpace Guard is a powerful parental control app designed to protect children 
 ---
 
 ## ✨ Key Features
-- **Tamper-Proof Protection:** PIN-protected Accessibility Guard blocks unauthorized access to system settings, accessibility services, app info, and uninstallation.
-- **Universal SafeSearch & Restricted Mode:** Automatically intercepts DNS requests for Google, Bing, and YouTube, forcing strict SafeSearch and restricted mode at the network layer across all browsers (Chrome, Phoenix, Firefox, etc.).
-- **Zero-Cloud Local VPN:** All DNS filtering and content checks run 100% locally on the device using Android's `VpnService`. No browsing data ever leaves your phone.
+- **Tamper-Proof Protection:** PIN-protected Accessibility Guard blocks unauthorized access to system settings, accessibility services, app info, clear data/cache, the Recents "active in background" menu, and uninstallation. The Parent PIN opens a 30-second window; then the blocks turn back on automatically.
+- **Universal SafeSearch & YouTube Restricted Mode:** Automatically intercepts DNS requests for Google, Bing, and YouTube, forcing strict SafeSearch and turning **YouTube Restricted Mode on automatically** at the network layer across all browsers (Chrome, Phoenix, Firefox, etc.). No setting has to be changed inside the browser or YouTube.
+- **Zero-Cloud Local VPN:** All DNS filtering and content checks run locally on the device using Android's `VpnService`. Screenshots, page content and browsing history are never stored or sent anywhere. Website-name lookups are forwarded to a family-safe DNS resolver (Cloudflare for Families).
 - **Anti-Bypass Security:** Blocks public DNS resolvers and DoH (DNS-over-HTTPS) to prevent users from bypassing restrictions.
-- **Lightweight & Battery Efficient:** Minimalist design with zero background tracking or cloud latency.
+- **Screen-Reading Adult Content Detection:** While a browser is open (and in chat, gallery and video apps), SafeSpace Guard checks what is actually on the screen with the on-device **NudeNet** AI model. If exposed adult content is detected, the user is sent to the home screen and the site's domain is added to an **auto-learning blocklist**, so it shows "This site can't be reached" from then on, even if it was never in `blocklist.txt`.
+- **Survives Restarts:** Protection starts again by itself after a reboot, and works with Android's **Always-on VPN** and **Block connections without VPN**, so there is no unprotected internet while the VPN starts.
+- **Lightweight & Battery Efficient:** Minimalist design with zero background tracking or cloud latency. Screen scanning runs only while the screen is on and a watched app is in front.
 
 ---
 
 ## 🛠️ Tech Stack
 - **Language:** Kotlin
-- **Platform:** Android (API 24+)
-- **Core APIs:** `AccessibilityService`, `VpnService`, `SharedPreferences`, PBKDF2 Hashing.
+- **Platform:** Android (API 24+). Screen-based adult content detection needs Android 11+ (API 30).
+- **Core APIs:** `AccessibilityService` (including `takeScreenshot`), `VpnService`, `BroadcastReceiver` (restart after reboot), `SharedPreferences`, PBKDF2 Hashing.
+- **On-device AI:** [NudeNet](https://github.com/notAI-tech/nudenet) (320n model) running with ONNX Runtime for Android.
 
 ---
 
@@ -46,5 +49,27 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 3. **To enable Accessibility protection:** Press and **hold the protection toggle button for 5 seconds**, enter your Parent PIN when prompted, and within 30 seconds find **SafeSpace Guard** in Accessibility Services and turn it **ON**.
 4. Go back to the app and turn protection **ON** (accept the VPN permission prompt).
 5. **To set up Always-on VPN:** Tap **Set up Always-on VPN**, enter your Parent PIN, and within 30 seconds tap the ⚙️ gear next to **SafeSpace Guard** and turn on both **Always-on VPN** and **Block connections without VPN**.
+6. **To verify YouTube Restricted Mode:** With protection **ON**, open **youtube.com** in Chrome. Restricted Mode is switched on automatically (check the profile menu), and age-restricted videos are hidden.
+7. **To test adult content detection (use an adult test device):** With protection **ON**, open an adult website in **Chrome**. Within a few seconds the phone returns to the home screen with the message "This site can't be reached". Opening the same site again shows the browser's own "This site can't be reached" page, and the domain is saved in the app's auto blocklist.
+8. **To test restart protection:** Restart the phone and unlock it. After a few seconds the VPN key icon returns without opening the app.
+
+> **Tip:** Set the app's battery usage to **Unrestricted** (Settings, Apps, SafeSpace Guard, Battery) so the system does not stop the Accessibility Guard or the restart after reboot.
 
 > **Note:** The VPN settings, Accessibility settings, App info and uninstall screens for SafeSpace Guard are always blocked while the Accessibility Guard is on, even when protection is OFF. Entering the Parent PIN pauses the blocks for 30 seconds, then they turn back on automatically.
+
+---
+
+## 🔐 Privacy
+- Screenshots are scored in memory by the on-device model and thrown away immediately. They are never saved, logged or uploaded.
+- Only the website name (domain) and a score are kept, in the app's private storage, so a site that was blocked stays blocked.
+- Website-name lookups (DNS) are forwarded to Cloudflare for Families (1.1.1.3) as a second filtering layer. No page content or screen content is ever sent.
+
+## ⚠️ Known Limitations
+- **Safe Mode and factory reset** can disable any normal app. Stopping those needs Device Owner (MDM) enrollment, which this version does not include.
+- **Incognito tabs** are protected by Android from screenshots, so they cannot be scanned by the image detector (DNS filtering still applies).
+- **In-app browsers** (for example inside TikTok or Instagram) do not show a readable address bar. The user is sent home when adult content appears, but the domain cannot be learned. Opening links in Chrome gives full protection.
+- **AI detection is not perfect.** It can miss content or, rarely, flag a normal picture. Sites such as search engines, social networks, Wikipedia and news are never auto-blocked.
+
+## 🙏 Credits
+- [NudeNet](https://github.com/notAI-tech/nudenet) by notAI-tech (MIT license) for on-device nudity detection. The model file is unchanged except for its ONNX format version number, set to 9 for compatibility with ONNX Runtime 1.17.
+- [Cloudflare for Families](https://one.one.one.one/family/) DNS as the upstream resolver.

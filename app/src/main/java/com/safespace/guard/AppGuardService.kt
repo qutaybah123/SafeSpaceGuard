@@ -12,6 +12,9 @@ class AppGuardService : AccessibilityService() {
     private var lastBlockTime = 0L
     private var lastScanTime = 0L
 
+    // Takes screenshots while a browser is open and blocks adult content (reads the SCREEN, not text)
+    private val screenWatcher by lazy { ScreenAdultWatcher(this) }
+
     companion object {
         private const val TAG = "Guard"
         private const val COOLDOWN_MS = 1000L
@@ -58,6 +61,9 @@ class AppGuardService : AccessibilityService() {
                 type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
         val isClickEvent = type == AccessibilityEvent.TYPE_VIEW_CLICKED ||
                 type == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED
+
+        // Browsers are handled by ScreenAdultWatcher's scan loop, not by the rules below
+        if (BrowserInfo.isBrowser(packageName)) return
 
         val isSettings = packageName.contains("settings", true)
         val isInstaller = packageName.contains("installer", true) ||
@@ -277,6 +283,16 @@ class AppGuardService : AccessibilityService() {
             "Action blocked: SafeSpace Guard is protected by Parent PIN",
             Toast.LENGTH_SHORT
         ).show()
+    }
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        screenWatcher.start()
+    }
+
+    override fun onDestroy() {
+        screenWatcher.stop()
+        super.onDestroy()
     }
 
     override fun onInterrupt() {}

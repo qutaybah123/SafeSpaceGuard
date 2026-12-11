@@ -12,3 +12,14 @@ captures/
 !app/build/outputs/apk/
 !app/build/outputs/apk/debug/
 !app/build/outputs/apk/debug/app-debug.apk
+
+# Build outputs and IDE files
+build/
+.gradle/
+.idea/
+.kotlin/
+local.properties
+*.apk
+*.aab
+*.iml
+captures/

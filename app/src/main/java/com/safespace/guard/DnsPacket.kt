@@ -44,8 +44,24 @@ object DnsPacket {
         return out
     }
 
+    /** Builds a "name exists, but no records of this type" reply (NOERROR, zero answers). */
+    fun buildEmptyResponse(query: ByteArray, q: Query): ByteArray {
+        val out = ByteArray(q.questionEnd)
+        System.arraycopy(query, 0, out, 0, q.questionEnd)
+        out[2] = (0x80 or (query[2].toInt() and 0x79)).toByte() // QR=1, keep opcode and RD
+        out[3] = 0x80.toByte() // RA=1, RCODE=0 (NOERROR)
+        out[4] = 0
+        out[5] = 1 // one question
+        for (i in 6..11) out[i] = 0 // no answers, authority or additional records
+        return out
+    }
+
     /** Builds a DNS A-record response pointing domains to official SafeSearch/Restricted IPs. */
     fun buildSafeSearchResponse(query: ByteArray, q: Query, ipAddress: String): ByteArray {
+        // Only A (type 1) questions get the restricted IPv4 address. For AAAA, HTTPS and
+        // other types answer "no records", so apps fall back to the restricted IPv4 address.
+        if (q.type != 1) return buildEmptyResponse(query, q)
+
         val ipBytes = ipAddress.split(".").map { it.toInt().toByte() }.toByteArray()
         if (ipBytes.size != 4) return buildBlockedResponse(query, q)
 
