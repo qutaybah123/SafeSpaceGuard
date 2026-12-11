@@ -30,20 +30,47 @@ SafeSpace Guard is a powerful parental control app designed to protect children 
 
 ## 📥 Installation Guide (For Judges & Testers)
 
-Because SafeSpace Guard implements local VPN and Accessibility protections, standard sideloading may trigger security prompts. Installing via **ADB** is the cleanest and fastest way to test the app:
+**Requirements:** an Android phone with Android 7.0 or newer (Android 11 or newer is needed for the screen-based adult content detection), a computer with a USB cable, and about 100 MB of free space on the phone.
 
-### 1. Build the APK
+> **Install with ADB only.** SafeSpace Guard uses a local VPN and an Accessibility service, so many phones refuse to install it by tapping the APK file. Installing with **ADB** from a computer works every time and skips those blocks.
+
+### 1. Prepare the phone
+1. Open **Settings, About phone, Software information** and tap **Build number** 7 times to turn on Developer options.
+2. Open **Settings, Developer options** and turn on **USB debugging**.
+
+### 2. Prepare the computer
+Install ADB (Android Debug Bridge):
+- **Linux:** `sudo apt install adb`
+- **Windows or macOS:** download **SDK Platform-Tools** from the Android developer website, unzip it, and open a terminal in that folder.
+
+### 3. Get the APK
+Use either way:
+- **Download it:** open the **Releases** page of this repository (right side of the repository page) and download **`SafeSpaceGuard-v1.1-debug.apk`** to your computer.
+- **Or build it from source:**
 ```bash
 ./gradlew assembleDebug
 ```
+The APK is created at `app/build/outputs/apk/debug/app-debug.apk`.
 
-### 2. Install via ADB
-Connect your Android device via USB (with USB Debugging enabled) and run:
+### 4. Connect and install
+1. Connect the phone with the USB cable. Choose **File transfer** mode, and tap **Allow** on the "Allow USB debugging?" message.
+2. Check that the phone is found. It should be listed as `device`:
 ```bash
-adb install app/build/outputs/apk/debug/app-debug.apk
+adb devices
 ```
+3. Install the app (use the real path or file name of your APK):
+```bash
+adb install -r SafeSpaceGuard-v1.1-debug.apk
+```
+When it finishes it prints `Success`. Open **SafeSpace Guard** on the phone and continue with **Setup & Test** below.
 
-### 3. Setup & Test
+### Troubleshooting the install
+- **Device shows `unauthorized`:** unplug the cable, plug it in again, and tap **Allow** on the phone.
+- **`INSTALL_FAILED_USER_RESTRICTED` or "Install canceled":** on Samsung phones turn off **Auto Blocker** (Settings, Security and privacy, Auto Blocker). On Xiaomi or Redmi phones turn on **Install via USB** in Developer options.
+- **`adb: command not found`:** ADB is not installed, or you are not in the platform-tools folder. See step 2.
+- **`INSTALL_FAILED_UPDATE_INCOMPATIBLE`:** an older copy is installed with a different signature. Remove it with `adb uninstall com.safespace.guard` and install again.
+
+### Setup & Test (after installing)
 1. Open **SafeSpace Guard** on your device.
 2. Choose and set a **Parent PIN**.
 3. **To enable Accessibility protection:** Press and **hold the protection toggle button for 5 seconds**, enter your Parent PIN when prompted, and within 30 seconds find **SafeSpace Guard** in Accessibility Services and turn it **ON**.
